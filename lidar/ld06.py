@@ -35,3 +35,30 @@ def crc8(data):
     for b in data:
         crc = CRC_TABLE[(crc ^ b) & 0xFF]
     return crc
+
+#Decoding one packet. Takes 47 raw bytes that passed CRC and turns them into real values#
+#Values: Rotation speed and List of angle, distance, intensity for each 12 measurements
+#<little endian format,  H= unsigned 2 byte number 0->65535, B= unsigned single byte number 0->255
+def parse_packet(pkt):
+    speed, start = struct.unpack_from("<HH",pkt,2) 
+    end, timestamp = struct.unpack_from("<HH",pkt, 6 + POINTS_PER_PACK * 3)
+
+    #Angles are sent in hundreds of a degree 19439=194.39 degrees
+    start_deg= start/100.0
+    end_deg = end/100.0
+
+    #Angle correctin if packet crosses 0 degrees
+    if end_deg < start_deg:
+        end_deg += 360.0
+
+    #Breaking out the 12 points from first and last angle
+    step = (end_deg - start_deg)/(POINTS_PER_PACK)
+    points = []
+    for i in range(POINTS_PER_PACK):
+        dist, intensity = struct.unpack_from("<HB",pkt, 6+i*3)
+        angle = (start_deg + step *i)%360.0
+
+        points.append((angle, dist, intensity))
+    return speed, points
+    
+   
